@@ -1,0 +1,9 @@
+.next
+.data
+.data-db.log
+.data*
+.dev-server.log
+.dev-server.pid
+node_modules
+*.log
+tests/e2e
