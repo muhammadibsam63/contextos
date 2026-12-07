@@ -1,0 +1,6 @@
+
+> contextos@0.1.0 dev:db
+> node scripts/dev-db.mjs
+
+[dev-db] MongoDB listening on mongodb://127.0.0.1:27017/contextos
+[dev-db] MONGODB_URI=mongodb://127.0.0.1:27017/contextos

@@ -1,0 +1,43 @@
+
+> contextos@0.1.0 dev
+> next dev -p 3000
+
+   ▲ Next.js 15.5.29
+   - Local:        http://localhost:3000
+   - Network:      http://10.1.27.246:3000
+   - Environments: .env.local, .env
+   - Experiments (use with caution):
+     · optimizePackageImports
+
+ ✓ Starting...
+ ✓ Ready in 2.9s
+ ○ Compiling /api/v1/query ...
+ ✓ Compiled /api/v1/query in 1659ms (358 modules)
+{"ts":"2026-12-07T14:48:57.185Z","level":"info","event":"db.connected","host":"127.0.0.1","database":"contextos"}
+{"ts":"2026-12-07T14:48:57.639Z","level":"info","event":"api.request","requestId":"req_9c892c22a85f450ca5b7","method":"POST","path":"/api/v1/query","status":200,"durationMs":493}
+ POST /api/v1/query 200 in 3059ms
+ ○ Compiling / ...
+ ✓ Compiled / in 3.2s (1669 modules)
+ GET / 200 in 4805ms
+ ○ Compiling /api/auth/login ...
+ ✓ Compiled /api/auth/login in 1246ms (1664 modules)
+{"ts":"2026-12-07T14:49:09.658Z","level":"info","event":"api.request","requestId":"req_71b16b4aa13947d698da","method":"POST","path":"/api/auth/login","status":200,"durationMs":97}
+ POST /api/auth/login 200 in 1575ms
+{"ts":"2026-12-07T14:49:09.814Z","level":"info","event":"api.request","requestId":"req_4fb4d3091f074549867b","method":"POST","path":"/api/v1/query","status":200,"durationMs":63}
+ POST /api/v1/query 200 in 105ms
+{"ts":"2026-12-07T14:49:09.896Z","level":"warn","event":"api.error","requestId":"req_edfcd6726d40450688f9","code":"VALIDATION_ERROR","status":422,"path":"/api/v1/query"}
+ POST /api/v1/query 422 in 39ms
+ GET / 200 in 1800ms
+ GET / 200 in 669ms
+ GET / 200 in 719ms
+ ⚠ Cross origin request detected from 127.0.0.1 to /_next/* resource. In a future major version of Next.js, you will need to explicitly configure "allowedDevOrigins" in next.config to allow this.
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+ ✓ Compiled in 390ms (721 modules)
+ GET / 200 in 225ms
+ GET / 200 in 581ms
+ ○ Compiling /app/intelligence ...
+ ✓ Compiled /app/intelligence in 1182ms (1739 modules)
+ GET /app/intelligence 200 in 2133ms
+ ✓ Compiled /api/v1/query in 267ms (1018 modules)
+{"ts":"2026-12-07T14:51:53.659Z","level":"info","event":"api.request","requestId":"req_3d8ff8bb68634cfca7be","method":"POST","path":"/api/v1/query","status":200,"durationMs":78}
+ POST /api/v1/query 200 in 619ms
