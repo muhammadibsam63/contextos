@@ -32,7 +32,9 @@
 - **AI answers are not streamed.** `POST /api/v1/query` returns one completed answer; the Intelligence
   UI shows a pending state until it arrives. The OpenAI adapter is a standard non-streaming
   `chat/completions` call with a 30s abort timeout and provider usage metering.
-- **Object storage defaults to local disk.** Set `STORAGE_DRIVER=s3` for production.
+- **Object storage defaults to local disk.** Set `STORAGE_DRIVER=s3` for production. The current Vercel
+  deployment uses the local driver, and its filesystem is ephemeral, so uploaded documents are not durable
+  there until an S3-compatible bucket is configured.
 - **Playwright coverage is smoke-level** (4 tests: homepage, health, auth redirect, login flow). Broader
   route-level E2E is not implemented; the 42 unit/integration tests plus a 44-check live HTTP
   verification cover the critical flows instead.

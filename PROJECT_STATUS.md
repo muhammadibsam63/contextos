@@ -24,7 +24,10 @@
 - Phase 3 (Intelligence) — complete with the mock provider; OpenAI path implemented and gated on configuration.
 - Phase 4 (Security & exchange) — complete: permission engine, consent, application registration, scoped tokens, revocation, audit.
 - Phase 5 (Advanced platform) — complete: documents (text formats), integrations, organizations, developer portal, admin center.
-- Phase 6 (Production) — partial: security testing, automated tests and Playwright smoke E2E done; production deployment not executed (see limitations).
+- Phase 6 (Production) — partial: security testing, automated tests and Playwright smoke E2E done. A Vercel
+  production deployment is live at https://contextos-six.vercel.app, backed by a MongoDB Atlas cluster
+  (database `contextos`, credentials only in Vercel environment variables). Object storage still uses the
+  local driver, so document uploads are not durable on serverless (see limitations).
 - Phase 7 (Cinematic identity) — complete: warm cinematic palette rebrand, full-bleed hero engine,
   GSAP scroll story, mega-menu navigation, `/resources`, 8-step onboarding with persisted progress.
 - Phase 8 (PROJECT OMEGA) — complete: a second visual pass over the whole marketing surface — a
