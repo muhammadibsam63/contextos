@@ -22,3 +22,6 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 npm-debug.log*
+
+# local secret file for the cloud database URI (never commit)
+mongodb-uri.txt
