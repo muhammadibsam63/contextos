@@ -28,3 +28,7 @@ mongodb-uri.txt
 
 .vercel
 .env*
+
+# local runtime artifacts
+*.log
+.dev-server.pid
