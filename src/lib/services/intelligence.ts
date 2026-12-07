@@ -70,7 +70,10 @@ export async function answerQuestion(
   });
 
   // Community/user records only — retrieval already applied the visibility filter.
-  const usable = retrieval.results.filter((r) => r.score > 0 || retrieval.results.length <= 5).slice(0, 8);
+  // Prefer genuinely matched records; fall back to the nearest authorized ones so
+  // a broad question still has an honest base rather than an empty prompt.
+  const matched = retrieval.results.filter((r) => r.score > 0);
+  const usable = matched.length > 0 ? matched.slice(0, 6) : retrieval.results.slice(0, 4);
   const docs = await Context.find({ _id: { $in: usable.map((r) => new Types.ObjectId(r.id)) } }).lean();
   const byId = new Map(docs.map((d) => [String(d._id), d]));
 
@@ -82,10 +85,30 @@ export async function answerQuestion(
     })
     .join("\n\n");
 
-  const prompt =
+  // Follow-up questions need the thread, otherwise "and the rollback?" loses
+  // the subject. Only messages from this user's own conversation are loaded.
+  let transcript = "";
+  if (input.conversationId && Types.ObjectId.isValid(input.conversationId)) {
+    const prior = await AIMessage.find({ conversationId: input.conversationId })
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .lean();
+    const ordered = prior.reverse();
+    if (ordered.length > 0) {
+      transcript = ordered
+        .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 900)}`)
+        .join("\n");
+    }
+  }
+
+  const promptParts = [`Question: ${input.question}`];
+  if (transcript) promptParts.push(`CONVERSATION SO FAR:\n${transcript}`);
+  promptParts.push(
     usable.length === 0
-      ? `Question: ${input.question}\n\nCONTEXT RECORDS: (none matched)`
-      : `Question: ${input.question}\n\nCONTEXT RECORDS (authorized for this user):\n\n${promptBlocks}`;
+      ? "CONTEXT RECORDS: (none matched)"
+      : `CONTEXT RECORDS (authorized for this user):\n\n${promptBlocks}`,
+  );
+  const prompt = promptParts.join("\n\n");
 
   const completion = await complete({
     system: SYSTEM_PROMPT,

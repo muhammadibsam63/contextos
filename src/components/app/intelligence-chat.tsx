@@ -31,6 +31,47 @@ interface Message {
   latencyMs?: number;
 }
 
+/** Renders bold, bullets and [n] citations from a plain answer string. */
+function AnswerBody({ text }: { text: string }) {
+  const inline = (line: string, key: string) =>
+    line.split(/(\*\*[^*]+\*\*|\[\d+\])/g).map((part, i) => {
+      if (!part) return null;
+      if (/^\*\*.+\*\*$/.test(part)) {
+        return (
+          <strong key={`${key}-${i}`} className="font-semibold text-primary">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      if (/^\[\d+\]$/.test(part)) {
+        return (
+          <span key={`${key}-${i}`} className="mx-0.5 font-mono text-[0.6875rem] text-accent">
+            {part}
+          </span>
+        );
+      }
+      return <React.Fragment key={`${key}-${i}`}>{part}</React.Fragment>;
+    });
+
+  return (
+    <div className="space-y-2 text-[0.8125rem] leading-relaxed text-secondary">
+      {text.split("\n").map((line, index) => {
+        const trimmed = line.trim();
+        if (!trimmed) return null;
+        if (/^[-•]\s+/.test(trimmed)) {
+          return (
+            <div key={index} className="flex gap-2 pl-0.5">
+              <span aria-hidden className="mt-[0.45rem] size-1 shrink-0 rounded-full bg-accent/70" />
+              <span className="min-w-0 flex-1">{inline(trimmed.replace(/^[-•]\s+/, ""), `b${index}`)}</span>
+            </div>
+          );
+        }
+        return <p key={index}>{inline(trimmed, `p${index}`)}</p>;
+      })}
+    </div>
+  );
+}
+
 /** Prefer the field-level message the API returns over the generic envelope. */
 function describeError(err: unknown): string {
   if (err instanceof ApiError) {
@@ -177,9 +218,7 @@ export function IntelligenceChat({
                         <span className="font-mono text-[0.5rem] text-tertiary">{message.latencyMs}ms</span>
                       )}
                     </div>
-                    <div className="whitespace-pre-wrap text-[0.8125rem] leading-relaxed text-secondary">
-                      {message.content}
-                    </div>
+                    <AnswerBody text={message.content} />
                   </div>
 
                   {message.citations && message.citations.length > 0 && (

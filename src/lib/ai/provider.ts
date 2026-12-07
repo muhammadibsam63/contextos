@@ -34,14 +34,61 @@ export interface CompletionResult {
 }
 
 const STOPWORDS = new Set([
-  "the", "and", "for", "you", "your", "what", "which", "who", "whom", "whose", "when", "where", "why",
-  "how", "have", "has", "had", "this", "that", "these", "those", "from", "with", "about", "into",
-  "there", "their", "them", "they", "are", "was", "were", "been", "being", "does", "did", "can",
-  "could", "should", "would", "will", "shall", "may", "might", "must", "not", "any", "all", "our",
+  "the", "and", "for", "you", "your", "yours", "what", "whats", "which", "who", "whom", "whose", "when", "where",
+  "why", "how", "have", "has", "had", "having", "this", "that", "these", "those", "there", "their", "theirs",
+  "them", "they", "are", "was", "were", "been", "being", "does", "did", "doing", "can", "could", "should",
+  "would", "will", "shall", "may", "might", "must", "not", "any", "all", "our", "ours", "about", "from", "with",
+  "into", "onto", "than", "then", "also", "just", "very", "much", "many", "some", "such", "only", "own", "same",
+  "tell", "give", "show", "please", "want", "need", "know", "like", "make", "made", "get", "got", "use", "using",
 ]);
+
+/** Colloquial openers that carry no retrievable intent on their own. */
+const GREETINGS = new Set([
+  "hi", "hello", "hey", "hii", "helo", "yo", "salam", "salaam", "assalam", "assalamu", "alaikum", "hola", "sup",
+]);
+const THANKS = new Set(["thanks", "thank", "thx", "shukriya", "shukria", "ty", "great", "nice", "awesome", "perfect", "ok", "okay", "cool"]);
+const HELP_PATTERNS = [
+  /^(what|who) (can|do) you (do|know|help)/,
+  /^what (are|is) you/,
+  /^who (are|r) you/,
+  /^how (do|does) (this|it|you) work/,
+  /^what is (this|contextos)/,
+  /^help$/,
+  /^what should i ask/,
+];
 
 function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
+}
+
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0900-\u097F\s'-]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/** Light suffix stripping: good enough to match "migration"/"migrations". */
+function stem(token: string): string {
+  if (token.length > 6 && token.endsWith("ations")) return `${token.slice(0, -7)}ate`;
+  if (token.length > 5 && token.endsWith("tion")) return token.slice(0, -3);
+  if (token.length > 5 && token.endsWith("ing")) return token.slice(0, -3);
+  if (token.length > 5 && token.endsWith("ies")) return `${token.slice(0, -3)}y`;
+  if (token.length > 5 && token.endsWith("ed")) return token.slice(0, -2);
+  if (token.length > 4 && token.endsWith("es") && !token.endsWith("ses")) return token.slice(0, -2);
+  if (token.length > 3 && token.endsWith("s") && !token.endsWith("ss") && !token.endsWith("us")) return token.slice(0, -1);
+  return token;
+}
+
+function questionStems(question: string): string[] {
+  const out: string[] = [];
+  for (const raw of words(question)) {
+    if (raw.length <= 2 || STOPWORDS.has(raw)) continue;
+    const s = stem(raw);
+    if (s.length > 2 && !STOPWORDS.has(s) && !out.includes(s)) out.push(s);
+  }
+  return out;
 }
 
 function sentences(text: string): string[] {
@@ -49,7 +96,48 @@ function sentences(text: string): string[] {
     .replace(/\s+/g, " ")
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length > 30);
+    .filter((s) => s.length > 25);
+}
+
+function titleCaseSnippet(text: string, max = 120): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}
+
+function metaAnswer(question: string, contexts: PromptContext[]): string | null {
+  const normalized = question.toLowerCase().replace(/[^a-z\s]/g, " ").trim();
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+
+  if (tokens.length > 0 && tokens.every((t) => GREETINGS.has(t))) {
+    return [
+      "Hello. I answer questions using only the context records you are authorized to read, and I cite every record I use.",
+      "Ask me things like: “What did we decide about the migration?”, “Summarise the newest project record”, or “Which records mention rollback?”",
+      "If a record does not cover something, I will tell you it is missing instead of inventing an answer.",
+    ].join("\n\n");
+  }
+
+  if (tokens.length > 0 && tokens.length <= 3 && tokens.every((t) => THANKS.has(t))) {
+    return "Happy to help. Ask another question whenever you want another answer grounded in your records.";
+  }
+
+  if (HELP_PATTERNS.some((re) => re.test(normalized))) {
+    return [
+      "I am the CONTEXTOS intelligence layer. I retrieve the records you can read, rank them, and compose an answer from them with citations.",
+      "I can answer questions about decisions, people, projects, documents and relationships that exist in your workspace. I can also summarise a single record and point out which records are relevant to a topic.",
+      "I do not use knowledge from outside your records, so I never invent a fact, a name or a number.",
+    ].join("\n\n");
+  }
+
+  if (/^(what|which|list|show).*(context|record|workspace|know|have)/.test(normalized) && contexts.length > 0) {
+    const listed = contexts.slice(0, 8).map((c) => `${c.title} [${contexts.indexOf(c) + 1}]`);
+    return [
+      `${contexts.length} authorized record${contexts.length === 1 ? "" : "s"} reached this question. The most relevant are:`,
+      listed.map((l) => `• ${l}`).join("\n"),
+      "Ask about any of them and I will answer from what the record actually says.",
+    ].join("\n\n");
+  }
+
+  return null;
 }
 
 /**
@@ -59,90 +147,132 @@ function sentences(text: string): string[] {
  */
 function localCompletion(req: CompletionRequest): CompletionResult {
   const started = Date.now();
-  const questionTokens = new Set(
-    (req.question ?? "")
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, " ")
-      .split(/\s+/)
-      // Stopwords would otherwise match almost every sentence.
-      .filter((t) => t.length > 2 && !STOPWORDS.has(t)),
-  );
+  const rawQuestion = (req.question ?? "").trim();
+  const qStems = questionStems(rawQuestion);
 
-  if (req.contexts.length === 0) {
+  const base = {
+    provider: "mock" as const,
+    model: "contextos-extractive-v1",
+    local: true as const,
+  };
+
+  const meta = rawQuestion ? metaAnswer(rawQuestion, req.contexts) : null;
+  if (meta) {
     return {
-      text:
-        "No authorized context records matched this question, so there is nothing to answer from. " +
-        "Nothing has been inferred or fabricated — add or grant access to a relevant context record and ask again.",
-      provider: "mock",
-      model: "contextos-extractive-v1",
+      ...base,
+      text: meta,
       promptTokens: estimateTokens(req.prompt),
-      completionTokens: 40,
+      completionTokens: estimateTokens(meta),
       latencyMs: Date.now() - started,
-      local: true,
       citedIds: [],
     };
   }
 
-  const scored: { text: string; title: string; score: number; index: number }[] = [];
-  req.contexts.forEach((ctx, index) => {
-    for (const sentence of sentences(ctx.content).slice(0, 40)) {
-      const tokens = sentence.toLowerCase().split(/[^a-z0-9]+/);
-      let overlap = 0;
-      for (const t of tokens) if (questionTokens.has(t)) overlap += 1;
-      if (overlap > 0) scored.push({ text: sentence, title: ctx.title, score: overlap, index });
-    }
-  });
-  scored.sort((a, b) => b.score - a.score);
-  // A question made only of stopwords ("hi", "what is this") still has to
-  // produce an honest non-answer rather than matching every sentence.
-  const picked = !req.question
-    ? // No question supplied (summarise/extract mode): take the leading
-      // sentences verbatim instead of inventing a narrative.
-      req.contexts
-        .flatMap((c, index) =>
-          sentences(c.content)
-            .slice(0, 2)
-            .map((text) => ({ text, title: c.title, score: 0, index })),
-        )
-        .slice(0, 4)
-    : scored.slice(0, 4);
+  if (req.contexts.length === 0) {
+    const text = [
+      "There is nothing to answer from yet: no authorized context record matched this question, so I will not guess.",
+      "Add a context record (or ask for access to one) and ask again — I answer only from records you can read.",
+    ].join("\n\n");
+    return {
+      ...base,
+      text,
+      promptTokens: estimateTokens(req.prompt),
+      completionTokens: estimateTokens(text),
+      latencyMs: Date.now() - started,
+      citedIds: [],
+    };
+  }
 
+  // Inverse document frequency so rare, specific terms outrank common ones.
+  const df = new Map<string, number>();
+  for (const ctx of req.contexts) {
+    const seen = new Set(words(`${ctx.title} ${ctx.content}`).map(stem));
+    for (const s of seen) df.set(s, (df.get(s) ?? 0) + 1);
+  }
+  const idf = (s: string) => 1 + Math.log(req.contexts.length / Math.max(1, df.get(s) ?? 1));
+
+  type Scored = { text: string; title: string; score: number; index: number; position: number };
+  const scored: Scored[] = [];
+
+  req.contexts.forEach((ctx, index) => {
+    const titleStems = new Set(words(ctx.title).map(stem));
+    sentences(ctx.content)
+      .slice(0, 80)
+      .forEach((sentence, position) => {
+        const sentenceStems = new Set(words(sentence).map(stem));
+        let score = 0;
+        for (const s of qStems) if (sentenceStems.has(s) || titleStems.has(s)) score += idf(s);
+        // Reward sentences that cover more of the question, not just one word.
+        const coverage = qStems.length > 0 ? qStems.filter((s) => sentenceStems.has(s)).length / qStems.length : 0;
+        score *= 1 + coverage;
+        // Earlier sentences usually carry the thesis of a record.
+        score *= position === 0 ? 1.15 : 1;
+        // Skip filler that only matched through the title.
+        if (score > 0 && sentenceStems.size > 4) scored.push({ text: sentence, title: ctx.title, score, index, position });
+      });
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.position - b.position);
+
+  const picked: Scored[] = [];
+  const seenText = new Set<string>();
+  for (const candidate of scored) {
+    const key = candidate.text.toLowerCase().slice(0, 80);
+    if (seenText.has(key)) continue;
+    seenText.add(key);
+    picked.push(candidate);
+    if (picked.length >= 4) break;
+  }
+
+  const citationIndex = (index: number) => index + 1;
   const lines: string[] = [];
-  lines.push("**Locally composed from your authorized context** (extractive, no model call):");
-  lines.push("");
-  if (picked.length === 0) {
+
+  const lead = picked[0];
+  if (lead) {
+    // Lead with the single best sentence so the answer opens with the point.
+    lines.push(`${lead.text.replace(/[.\s]+$/, "")}. [${citationIndex(lead.index)}]`);
+    if (picked.length > 1) {
+      lines.push("");
+      lines.push("Supporting detail:");
+      for (const p of picked.slice(1)) {
+        lines.push(`• ${p.text} [${citationIndex(p.index)}] _(${p.title})_`);
+      }
+    }
+    lines.push("");
+    const usedRecords = new Set(picked.map((p) => p.index)).size;
     lines.push(
-      `Your authorized records do not contain a direct answer to this question. The closest records are: ${req.contexts
-        .slice(0, 3)
-        .map((c) => `“${c.title}”`)
-        .join(", ")}.`,
+      `Grounded in ${usedRecords} of ${req.contexts.length} authorized record${req.contexts.length === 1 ? "" : "s"} you can read. Nothing outside them was used.`,
     );
   } else {
-    for (const p of picked) {
-      lines.push(`- ${p.text} [${p.index + 1}] _(${p.title})_`);
+    // No sentence matched, but records were supplied: be useful about that.
+    lines.push("Your authorized records do not contain a direct answer to this question.");
+    lines.push("");
+    lines.push("Closest records I could reach:");
+    for (const ctx of req.contexts.slice(0, 3)) {
+      lines.push(`• ${ctx.title} [${req.contexts.indexOf(ctx) + 1}] — ${titleCaseSnippet(ctx.content, 110)}`);
     }
+    lines.push("");
+    lines.push(
+      "Try naming the project, person or document you mean, or add a record that covers this topic. I will not fill the gap with outside knowledge.",
+    );
   }
-  lines.push("");
-  lines.push(
-    `Grounded in ${req.contexts.length} authorized record${req.contexts.length === 1 ? "" : "s"}. No information outside these records was used.`,
-  );
 
   const text = lines.join("\n");
+  const citedIds = [
+    ...new Set(
+      picked
+        .map((p) => req.contexts[p.index]?.id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+
   return {
+    ...base,
     text,
-    provider: "mock",
-    model: "contextos-extractive-v1",
     promptTokens: estimateTokens(req.prompt + req.system),
     completionTokens: estimateTokens(text),
     latencyMs: Date.now() - started,
-    local: true,
-    citedIds: [
-      ...new Set(
-        picked
-          .map((p) => req.contexts[p.index]?.id)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    ],
+    citedIds,
   };
 }
 

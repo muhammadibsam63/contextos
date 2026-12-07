@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Eye, EyeOff, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
@@ -16,6 +16,20 @@ interface FieldError {
   message: string;
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function strengthOf(password: string) {
+  let score = 0;
+  if (password.length >= 8) score += 1;
+  if (password.length >= 12) score += 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+  if (/\d/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password)) score += 1;
+  const level = Math.min(4, Math.max(0, score - 1));
+  const labels = ["Too short", "Weak", "Fair", "Good", "Strong"];
+  return { level, label: labels[level] ?? "Weak" };
+}
+
 export function AuthForm({ mode, nextPath }: { mode: Mode; nextPath?: string }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -23,25 +37,54 @@ export function AuthForm({ mode, nextPath }: { mode: Mode; nextPath?: string }) 
   const [errors, setErrors] = React.useState<FieldError[]>([]);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [showPassword, setShowPassword] = React.useState(false);
+  const [capsLock, setCapsLock] = React.useState(false);
+
+  const [name, setName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [confirm, setConfirm] = React.useState("");
+
+  const strength = strengthOf(password);
+  const fieldError = (path: string) => errors.find((e) => e.path === path)?.message;
+
+  const trackCaps = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (typeof event.getModifierState === "function") setCapsLock(event.getModifierState("CapsLock"));
+  };
+
+  function validate(): FieldError[] {
+    const found: FieldError[] = [];
+    if (mode === "register" && name.trim().length < 2) {
+      found.push({ path: "name", message: "Enter your name (at least 2 characters)." });
+    }
+    if (!EMAIL_RE.test(email.trim())) {
+      found.push({ path: "email", message: "Enter a valid email address." });
+    }
+    if (mode === "register") {
+      if (password.length < 8) found.push({ path: "password", message: "Use at least 8 characters." });
+      if (confirm !== password) found.push({ path: "confirm", message: "Passwords do not match." });
+    } else if (password.length === 0) {
+      found.push({ path: "password", message: "Enter your password." });
+    }
+    return found;
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
-    setErrors([]);
     setFormError(null);
 
-    const data = new FormData(event.currentTarget);
+    const local = validate();
+    if (local.length > 0) {
+      setErrors(local);
+      return;
+    }
+
+    setPending(true);
+    setErrors([]);
+
     const payload =
       mode === "register"
-        ? {
-            name: String(data.get("name") ?? ""),
-            email: String(data.get("email") ?? ""),
-            password: String(data.get("password") ?? ""),
-          }
-        : {
-            email: String(data.get("email") ?? ""),
-            password: String(data.get("password") ?? ""),
-          };
+        ? { name: name.trim(), email: email.trim(), password }
+        : { email: email.trim(), password };
 
     try {
       const res = await fetch(`/api/auth/${mode}`, {
@@ -70,8 +113,6 @@ export function AuthForm({ mode, nextPath }: { mode: Mode; nextPath?: string }) 
     }
   }
 
-  const fieldError = (name: string) => errors.find((e) => e.path === name)?.message;
-
   return (
     <motion.form
       onSubmit={onSubmit}
@@ -93,7 +134,18 @@ export function AuthForm({ mode, nextPath }: { mode: Mode; nextPath?: string }) 
 
       {mode === "register" && (
         <Field label="Full name" htmlFor="name" error={fieldError("name")} required>
-          <Input id="name" name="name" autoComplete="name" placeholder="Ada Lovelace" required maxLength={120} />
+          <Input
+            id="name"
+            name="name"
+            autoComplete="name"
+            placeholder="Ada Lovelace"
+            required
+            maxLength={120}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={Boolean(fieldError("name")) || undefined}
+            autoFocus
+          />
         </Field>
       )}
 
@@ -106,6 +158,11 @@ export function AuthForm({ mode, nextPath }: { mode: Mode; nextPath?: string }) 
           placeholder="you@company.com"
           required
           spellCheck={false}
+          inputMode="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          aria-invalid={Boolean(fieldError("email")) || undefined}
+          autoFocus={mode === "login"}
         />
       </Field>
 
@@ -124,22 +181,87 @@ export function AuthForm({ mode, nextPath }: { mode: Mode; nextPath?: string }) 
             autoComplete={mode === "register" ? "new-password" : "current-password"}
             placeholder="••••••••••"
             required
-            minLength={mode === "register" ? 8 : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyUp={trackCaps}
+            onKeyDown={trackCaps}
+            onBlur={() => setCapsLock(false)}
+            aria-invalid={Boolean(fieldError("password")) || undefined}
             className="pr-10"
           />
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-tertiary transition-colors hover:text-primary"
+            aria-pressed={showPassword}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-tertiary transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
           >
             {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
           </button>
         </div>
       </Field>
 
+      {mode === "register" && (
+        <>
+          <Field label="Confirm password" htmlFor="confirm" error={fieldError("confirm")} required>
+            <Input
+              id="confirm"
+              name="confirm"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="••••••••••"
+              required
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              onKeyUp={trackCaps}
+              onKeyDown={trackCaps}
+              onBlur={() => setCapsLock(false)}
+              aria-invalid={Boolean(fieldError("confirm")) || undefined}
+            />
+          </Field>
+
+          {password.length > 0 && (
+            <div className="space-y-1.5" aria-live="polite">
+              <div className="flex gap-1">
+                {[0, 1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className={
+                      "h-1 flex-1 rounded-full transition-colors duration-300 " +
+                      (i < strength.level
+                        ? strength.level <= 1
+                          ? "bg-danger"
+                          : strength.level === 2
+                            ? "bg-warning"
+                            : "bg-accent"
+                        : "bg-white/[0.08]")
+                    }
+                  />
+                ))}
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[0.6875rem]">
+                <span className="text-tertiary">
+                  Strength: <span className="text-secondary">{strength.label}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-tertiary">
+                  <Check className={"size-3 " + (password.length >= 8 ? "text-accent" : "text-tertiary/50")} />
+                  8+ characters
+                </span>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {capsLock && (
+        <p className="flex items-center gap-1.5 text-[0.75rem] text-warning">
+          <ShieldAlert className="size-3.5" />
+          Caps Lock is on.
+        </p>
+      )}
+
       <Button type="submit" size="lg" loading={pending} className="w-full">
-        {mode === "register" ? "Create workspace" : "Sign in"}
+        {pending ? (mode === "register" ? "Creating…" : "Signing in…") : mode === "register" ? "Create workspace" : "Sign in"}
         {!pending && <ArrowRight className="size-4" />}
       </Button>
 
