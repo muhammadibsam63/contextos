@@ -4,7 +4,7 @@
 
 Copy `.env.example` to `.env.local` (or set the variables in the hosting platform). Required in
 production: `MONGODB_URI`, `SESSION_SECRET` (>= 32 bytes), `NEXT_PUBLIC_APP_URL`/`APP_URL`.
-For AI in production set `AI_PROVIDER=openai` and `OPENAI_API_KEY`. For storage beyond local disk
+For AI in production set `AI_PROVIDER=openai` + `OPENAI_API_KEY`, or `AI_PROVIDER=openrouter` + `OPENROUTER_API_KEY`. Without a key the app answers in Basic mode from authorized records. For storage beyond local disk
 set `STORAGE_DRIVER=s3` and the S3 variables. Billing is disabled unless `BILLING_PROVIDER` is set.
 
 ## Build and run

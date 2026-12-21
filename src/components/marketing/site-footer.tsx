@@ -13,6 +13,7 @@ import {
   faShieldHalved,
 } from "@/components/ui/fa";
 import { LogoMark } from "@/components/brand/logo";
+import { CreatorLinks, CREATOR } from "@/components/brand/creator-footer";
 
 const COLUMNS = [
   {
@@ -228,6 +229,13 @@ export function SiteFooter() {
               <Fa icon={faArrowUp} className="size-2.5 transition-transform group-hover:-translate-y-0.5" />
             </button>
           </div>
+        </div>
+
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-[rgba(255,247,239,0.08)] py-5 sm:flex-row">
+          <p className="text-[0.8125rem] text-[#B9A29B]">
+            Made with care by <span className="font-medium text-[#FFF7EF]">{CREATOR.name}</span>
+          </p>
+          <CreatorLinks />
         </div>
 
         <div className="flex items-center justify-between border-t border-[rgba(255,247,239,0.06)] py-4">

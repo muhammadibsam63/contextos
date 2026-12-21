@@ -104,7 +104,10 @@ export function AuthForm({ mode, nextPath }: { mode: Mode; nextPath?: string }) 
         description: mode === "register" ? "Your CONTEXTOS account is ready." : "Welcome back.",
         tone: "success",
       });
-      const destination = nextPath && nextPath.startsWith("/") ? nextPath : "/app";
+      const destination =
+        nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") && !nextPath.startsWith("/\\")
+          ? nextPath
+          : "/app";
       router.push(destination);
       router.refresh();
     } catch {

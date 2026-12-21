@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, Lock, Network, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { CreatorFooter } from "@/components/brand/creator-footer";
 
 export function AuthShell({
   title,
@@ -79,6 +80,7 @@ export function AuthShell({
             {footer && <div className="mt-8 border-t border-border pt-5">{footer}</div>}
           </div>
         </div>
+        <CreatorFooter />
       </main>
     </div>
   );

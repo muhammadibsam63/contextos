@@ -38,7 +38,8 @@ export default async function AdminSystemPage() {
   const env = [
     ["MONGODB_URI", Boolean(process.env.MONGODB_URI)],
     ["SESSION_SECRET", Boolean(process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16)],
-    ["AI_PROVIDER", process.env.AI_PROVIDER ?? "mock"],
+    ["AI_PROVIDER", process.env.AI_PROVIDER ?? "basic"],
+    ["OPENROUTER_API_KEY", Boolean(process.env.OPENROUTER_API_KEY)],
     ["OPENAI_API_KEY", Boolean(process.env.OPENAI_API_KEY)],
     ["STORAGE_DRIVER", process.env.STORAGE_DRIVER ?? "local"],
     ["BILLING_PROVIDER", process.env.BILLING_PROVIDER ?? "none"],

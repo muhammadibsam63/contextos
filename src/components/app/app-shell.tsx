@@ -34,8 +34,11 @@ import {
   X,
   LifeBuoy,
   UserRound,
+  Plug,
+  Building2,
 } from "lucide-react";
 import { Logo, LogoMark } from "@/components/brand/logo";
+import { CreatorFooter } from "@/components/brand/creator-footer";
 import { CommandPalette } from "@/components/app/command-palette";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/client/api";
@@ -67,7 +70,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Platform",
     items: [
       { label: "Exchange", href: "/app/exchange", icon: Sparkles },
-      { label: "Integrations", href: "/app/integrations", icon: Blocks },
+      { label: "Integrations", href: "/app/integrations", icon: Plug },
       { label: "Developers", href: "/app/developers", icon: Command },
       { label: "API keys", href: "/app/api-keys", icon: KeyRound },
       { label: "Webhooks", href: "/app/webhooks", icon: Webhook },
@@ -80,7 +83,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       { label: "Activity", href: "/app/activity", icon: Activity },
       { label: "Analytics", href: "/app/analytics", icon: TrendingUp },
       { label: "Team", href: "/app/team", icon: Users },
-      { label: "Organizations", href: "/app/organizations", icon: Users },
+      { label: "Organizations", href: "/app/organizations", icon: Building2 },
     ],
   },
   {
@@ -193,7 +196,7 @@ export function AppShell({
                         "group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.8125rem] transition-colors",
                         collapsed && "justify-center px-2",
                         active
-                          ? "bg-white/[0.055] text-primary"
+                          ? "bg-[linear-gradient(90deg,rgba(255,121,57,0.16),rgba(244,63,131,0.07))] text-primary shadow-[inset_0_0_0_1px_rgba(255,121,57,0.14)]"
                           : "text-secondary hover:bg-white/[0.03] hover:text-primary",
                       )}
                     >
@@ -448,9 +451,10 @@ export function AppShell({
           </div>
         </header>
 
-        <main id="main" className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="main" className="app-ambient min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
+        <CreatorFooter />
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />

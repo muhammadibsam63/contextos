@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { ArrowLeft, Shield } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { CreatorFooter } from "@/components/brand/creator-footer";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { Badge } from "@/components/ui/badge";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -14,7 +16,11 @@ export const metadata: Metadata = {
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-  if (!user) redirect("/login?next=/admin");
+  if (!user) {
+    const pathname = (await headers()).get("x-contextos-pathname");
+    const next = pathname?.startsWith("/admin") ? pathname : "/admin";
+    redirect(`/login?next=${encodeURIComponent(next)}`);
+  }
   if (user.role !== "admin") redirect("/app");
 
   return (
@@ -44,6 +50,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <main id="main" className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6">
         {children}
       </main>
+      <div className="mx-auto max-w-[1400px]">
+        <CreatorFooter />
+      </div>
     </div>
   );
 }

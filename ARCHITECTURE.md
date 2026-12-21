@@ -46,16 +46,17 @@ src/
 
 ## AI
 
-Provider abstraction (`src/lib/ai/provider.ts`). Default is `mock`: deterministic hashed embeddings and
-extractive local answers, explicitly labelled as non-production in the UI and in responses. OpenAI is
-used when `AI_PROVIDER=openai` and `OPENAI_API_KEY` is set. Retrieval always runs the authorization
+Provider abstraction (`src/lib/ai/provider.ts`). Default is Basic mode: deterministic hashed embeddings and
+local grounded answers, explicitly labelled "Basic mode" in the UI and in responses. OpenAI is
+used when `AI_PROVIDER=openai` and `OPENAI_API_KEY` is set; OpenRouter when
+`AI_PROVIDER=openrouter` and `OPENROUTER_API_KEY` is set. A selected provider without its key
+falls back to Basic mode. Retrieval always runs the authorization
 filter before ranking.
 
 ## Storage
 
 Local disk in development, S3-compatible in production. Documents are validated by MIME type and size,
-text is extracted for `txt`/`md`/`csv`/`json`; `pdf`/`docx` extraction is not implemented and is
-reported as `failed` rather than silently stored.
+text is extracted for `txt`/`md`/`csv`/`json` directly, and for `pdf`/`docx` from their content streams / document XML.
 
 ## Motion and 3D
 

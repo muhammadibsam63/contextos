@@ -20,15 +20,18 @@
   frames. Build, type, lint and route checks passed; a human scroll-through is still the right final check.
 - **Email delivery is not implemented.** Registration, password reset and invitations do not send email;
   the CLI `npm run reset-password` is the supported recovery path. Do not claim email verification works.
-- **PDF/DOCX text extraction is not implemented.** Uploads of those types are recorded as `failed`
-  with an explanatory error rather than silently stored empty.
+- **PDF/DOCX extraction is built in but basic.** Text is extracted from PDF content streams and
+  DOCX `word/document.xml` without external services. Scanned/image-only PDFs still need OCR and
+  are recorded as `failed` with an explanatory error rather than silently stored empty.
 - **Billing is not wired to a provider.** Plans and limits exist; upgrades are disabled unless
   `BILLING_PROVIDER` is configured and a verified webhook is implemented.
 - **Rate limiting is per-process.** Multi-instance deployments need Redis.
 - **Atlas Vector Search is optional.** Without `ATLAS_VECTOR_INDEX`, ranking uses in-application cosine
   similarity over stored embeddings.
-- **AI defaults to the mock provider.** It is deterministic and explicitly labelled as non-production;
-  set `AI_PROVIDER=openai` and `OPENAI_API_KEY` for production use.
+- **AI defaults to Basic mode.** Answers are composed locally from authorized records and labelled
+  "Basic mode" in the UI. Set `AI_PROVIDER=openai` + `OPENAI_API_KEY`, or
+  `AI_PROVIDER=openrouter` + `OPENROUTER_API_KEY`, for full AI answers. A selected provider
+  without its key falls back to Basic mode instead of failing.
 - **AI answers are not streamed.** `POST /api/v1/query` returns one completed answer; the Intelligence
   UI shows a pending state until it arrives. The OpenAI adapter is a standard non-streaming
   `chat/completions` call with a 30s abort timeout and provider usage metering.
@@ -36,7 +39,7 @@
   deployment uses the local driver, and its filesystem is ephemeral, so uploaded documents are not durable
   there until an S3-compatible bucket is configured.
 - **Playwright coverage is smoke-level** (4 tests: homepage, health, auth redirect, login flow). Broader
-  route-level E2E is not implemented; the 42 unit/integration tests plus a 44-check live HTTP
+  route-level E2E is not implemented; the 48 unit/integration tests plus a 44-check live HTTP
   verification cover the critical flows instead.
 - **No external security audit or penetration test** has been performed.
 - **First registered user becomes admin** (bootstrap). Restrict registration in production or seed an

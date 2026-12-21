@@ -12,9 +12,13 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (user) redirect("/app");
   const { next } = await searchParams;
+  const user = await getCurrentUser();
+  if (user) {
+    const destination =
+      next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/app";
+    redirect(destination);
+  }
 
   return (
     <AuthShell

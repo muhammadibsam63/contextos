@@ -190,8 +190,10 @@ export default function DocumentationPage() {
                   records” response rather than a fabricated one.
                 </p>
                 <p>
-                  Provider selection is deployment-level: <code>AI_PROVIDER=mock</code> (local, extractive,
-                  labelled) or <code>openai</code> (requires <code>OPENAI_API_KEY</code>).
+                  Provider selection is deployment-level: <code>AI_PROVIDER=basic</code> (local grounded answers,
+                  no key needed), <code>openai</code> (requires <code>OPENAI_API_KEY</code>) or{" "}
+                  <code>openrouter</code> (requires <code>OPENROUTER_API_KEY</code>). A selected provider without
+                  its key falls back to Basic mode instead of failing.
                 </p>
               </section>
 

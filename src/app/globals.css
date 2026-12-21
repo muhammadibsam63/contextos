@@ -846,3 +846,36 @@ body {
     transform: none;
   }
 }
+
+/* ── App polish: ambient warmth, graph controls, focus visibility ── */
+.app-ambient {
+  background:
+    radial-gradient(720px 340px at 85% -120px, rgba(255, 121, 57, 0.07), transparent 65%),
+    radial-gradient(560px 300px at -80px 0%, rgba(244, 63, 131, 0.045), transparent 60%);
+}
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid rgba(255, 247, 239, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.react-flow__controls-button {
+  width: 30px;
+  height: 30px;
+  border-bottom: 1px solid rgba(255, 247, 239, 0.08);
+  background: #171210 !important;
+  color: #d8c6bd !important;
+  transition: background 160ms ease, color 160ms ease;
+}
+.react-flow__controls-button:last-child { border-bottom: 0; }
+.react-flow__controls-button:hover { background: #241a15 !important; color: #ffb287 !important; }
+.react-flow__controls-button svg { fill: currentColor; }
+.react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid rgba(255, 247, 239, 0.1);
+  border-radius: 10px;
+  background: rgba(18, 13, 11, 0.92) !important;
+}
+.react-flow__attribution { background: transparent; }
+.react-flow__attribution a { color: rgba(216, 198, 189, 0.4); }
+::selection { background: rgba(255, 121, 57, 0.35); }

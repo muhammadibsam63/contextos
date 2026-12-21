@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { inflateRawSync, inflateSync } from "node:zlib";
 import { Types } from "mongoose";
 import { connectDB } from "@/lib/db";
 import { AppError, forbidden, notFound } from "@/lib/api/errors";
@@ -11,6 +12,83 @@ import { recordActivity } from "@/lib/services/audit";
 import { createContext, searchTokensFor } from "@/lib/services/context";
 import { buildEmbedding } from "@/lib/ai/embeddings";
 import { logger } from "@/lib/logger";
+
+/** Minimal ZIP reader: enough to pull one entry (word/document.xml) out of a DOCX. */
+function unzipEntry(buffer: Buffer, wanted: string): Buffer | null {
+  let offset = 0;
+  while (offset + 30 <= buffer.length) {
+    if (buffer.readUInt32LE(offset) !== 0x04034b50) break; // local file header
+    const method = buffer.readUInt16LE(offset + 8);
+    const compressedSize = buffer.readUInt32LE(offset + 18);
+    const nameLength = buffer.readUInt16LE(offset + 26);
+    const extraLength = buffer.readUInt16LE(offset + 28);
+    const name = buffer.subarray(offset + 30, offset + 30 + nameLength).toString("utf8");
+    const dataStart = offset + 30 + nameLength + extraLength;
+    const data = buffer.subarray(dataStart, dataStart + compressedSize);
+    if (name === wanted) {
+      if (method === 0) return Buffer.from(data);
+      if (method === 8) return inflateRawSync(data);
+      return null;
+    }
+    if (compressedSize === 0 && nameLength === 0) break;
+    offset = dataStart + compressedSize;
+  }
+  return null;
+}
+
+function extractDocx(buffer: Buffer): string {
+  const xml = unzipEntry(buffer, "word/document.xml")?.toString("utf8");
+  if (!xml) throw new Error("not a readable DOCX");
+  return xml
+    .replace(/<w:tab[^>]*\/>/g, "\t")
+    .replace(/<\/w:p>/g, "\n\n")
+    .replace(/<w:br[^>]*\/>/g, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function pdfUnescape(raw: string): string {
+  return raw
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "")
+    .replace(/\\t/g, "\t")
+    .replace(/\\([()\\])/g, "$1")
+    .replace(/\\(\d{1,3})/g, (_, oct: string) => String.fromCharCode(parseInt(oct, 8)));
+}
+
+/** Extract text-showing operations (Tj / TJ) from PDF content streams. */
+function extractPdf(buffer: Buffer): string {
+  const latin = buffer.toString("latin1");
+  const chunks: string[] = [];
+  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let match: RegExpExecArray | null;
+  while ((match = streamRe.exec(latin)) !== null) {
+    let content = match[1] ?? "";
+    try {
+      content = inflateSync(Buffer.from(content, "latin1")).toString("latin1");
+    } catch {
+      // Uncompressed stream: use as-is.
+    }
+    if (!content.includes("Tj") && !content.includes("TJ")) continue;
+    for (const tj of content.matchAll(/\((?:\\.|[^\\()])*\)\s*Tj/g)) {
+      chunks.push(pdfUnescape(tj[0].slice(1, tj[0].lastIndexOf(")"))));
+    }
+    for (const tj of content.matchAll(/\[((?:\((?:\\.|[^\\()])*\)|[^\]])*)\]\s*TJ/g)) {
+      const parts = [...(tj[1] ?? "").matchAll(/\((?:\\.|[^\\()])*\)/g)].map((part) =>
+        pdfUnescape(part[0].slice(1, -1)),
+      );
+      if (parts.length) chunks.push(parts.join(""));
+    }
+    chunks.push("\n");
+  }
+  return chunks.join(" ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+}
 
 function extractText(buffer: Buffer, mime: string): { text: string; error: string | null } {
   if (ALLOWED_MIME[mime] === "text") {
@@ -24,11 +102,25 @@ function extractText(buffer: Buffer, mime: string): { text: string; error: strin
     }
     return { text, error: null };
   }
-  return {
-    text: "",
-    error:
-      "Binary text extraction for this format is not enabled in this deployment. Convert to Markdown or TXT, or enable an extraction worker.",
-  };
+  try {
+    const text =
+      mime === "application/pdf"
+        ? extractPdf(buffer)
+        : extractDocx(buffer);
+    if (!text) {
+      return {
+        text: "",
+        error:
+          "No readable text was found in this file. Scanned/image-only PDFs need OCR; convert to Markdown or TXT and upload again.",
+      };
+    }
+    return { text, error: null };
+  } catch {
+    return {
+      text: "",
+      error: "This file could not be read. It may be corrupted or password-protected; convert to Markdown or TXT and upload again.",
+    };
+  }
 }
 
 export async function uploadDocument(actor: Actor, file: File, contextId?: string | null) {

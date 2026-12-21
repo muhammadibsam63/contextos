@@ -3,10 +3,29 @@ import { AppError } from "@/lib/api/errors";
 import { logger } from "@/lib/logger";
 
 export const MOCK_EMBEDDING_MODEL = "contextos-local-hash-v1";
+export const LOCAL_EMBEDDING_MODEL = MOCK_EMBEDDING_MODEL;
 const MOCK_DIM = 256;
 
-export function aiProviderName(): "mock" | "openai" {
-  return process.env.AI_PROVIDER === "openai" ? "openai" : "mock";
+export type AiProviderName = "basic" | "openai" | "openrouter";
+
+/** What the operator asked for via AI_PROVIDER ("mock" kept as a legacy alias). */
+export function requestedAiProvider(): AiProviderName {
+  const raw = (process.env.AI_PROVIDER ?? "basic").toLowerCase();
+  if (raw === "openai") return "openai";
+  if (raw === "openrouter") return "openrouter";
+  return "basic";
+}
+
+/**
+ * The provider that will actually run. A selected cloud provider without its
+ * API key falls back to Basic mode (local grounded answers) instead of
+ * failing every question with a 503.
+ */
+export function aiProviderName(): AiProviderName {
+  const requested = requestedAiProvider();
+  if (requested === "openai" && process.env.OPENAI_API_KEY) return "openai";
+  if (requested === "openrouter" && process.env.OPENROUTER_API_KEY) return "openrouter";
+  return "basic";
 }
 
 function tokenize(text: string): string[] {

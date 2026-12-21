@@ -121,7 +121,7 @@ export const ACTIVITY_ACTIONS = [
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
-export const AI_PROVIDERS = ["mock", "openai"] as const;
+export const AI_PROVIDERS = ["basic", "openai", "openrouter"] as const;
 export type AIProviderName = (typeof AI_PROVIDERS)[number];
 
 export interface Citation {

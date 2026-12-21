@@ -23,9 +23,11 @@ export default async function IntelligencePage() {
       <IntelligenceChat
         provider={{
           name: usage.provider.name,
+          label: usage.provider.label,
           model: usage.provider.model,
           local: usage.provider.local,
           configured: usage.provider.configured,
+          keyMissing: usage.provider.keyMissing,
         }}
         usage={{ used: usage.used, limit: usage.limit, calls: usage.calls }}
       />

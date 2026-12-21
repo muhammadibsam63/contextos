@@ -32,3 +32,5 @@ mongodb-uri.txt
 # local runtime artifacts
 *.log
 .dev-server.pid
+
+!.env.example

@@ -94,7 +94,7 @@ export function IntelligenceChat({
   provider,
   usage,
 }: {
-  provider: { name: string; model: string; local: boolean; configured: boolean };
+  provider: { name: string; label: string; model: string; local: boolean; configured: boolean; keyMissing: boolean };
   usage: { used: number; limit: number; calls: number };
 }) {
   const [messages, setMessages] = React.useState<Message[]>([]);
@@ -164,13 +164,19 @@ export function IntelligenceChat({
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
       <div className="flex min-h-[560px] flex-col overflow-hidden rounded-lg border border-border bg-surface">
-        <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Brain className="size-3.5 text-accent" />
-            <p className="text-[0.75rem] font-medium text-primary">Grounded assistant</p>
+            <p className="whitespace-nowrap text-[0.75rem] font-medium text-primary">Grounded assistant</p>
           </div>
           <Badge tone={provider.local ? "warning" : "accent"} mono>
-            {provider.name} · {provider.model}
+            {provider.local ? (
+              <>
+                Basic mode<span className="hidden sm:inline"> · answers from your records</span>
+              </>
+            ) : (
+              `${provider.label} · ${provider.model}`
+            )}
           </Badge>
         </div>
 
@@ -212,7 +218,7 @@ export function IntelligenceChat({
                   <div className="rounded-lg rounded-bl-sm border border-border bg-bg/50 px-3 py-2.5">
                     <div className="mb-1.5 flex items-center gap-2">
                       <span className="font-mono text-[0.5rem] uppercase tracking-[0.14em] text-accent">
-                        {message.provider?.local ? "LOCAL EXTRACTIVE" : message.provider?.name}
+                        {message.provider?.local ? "Basic mode" : message.provider?.name}
                       </span>
                       {message.latencyMs != null && (
                         <span className="font-mono text-[0.5rem] text-tertiary">{message.latencyMs}ms</span>
@@ -335,23 +341,27 @@ export function IntelligenceChat({
           <dl className="mt-2 space-y-1.5 font-mono text-[0.5625rem]">
             <div className="flex justify-between gap-2">
               <dt className="text-tertiary">mode</dt>
-              <dd className={provider.local ? "text-warning" : "text-accent"}>{provider.name}</dd>
+              <dd className={provider.local ? "text-warning" : "text-accent"}>{provider.label}</dd>
             </div>
+            {!provider.local && (
+              <div className="flex justify-between gap-2">
+                <dt className="text-tertiary">model</dt>
+                <dd className="max-w-[160px] truncate text-secondary">{provider.model}</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-2">
-              <dt className="text-tertiary">model</dt>
-              <dd className="max-w-[160px] truncate text-secondary">{provider.model}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-tertiary">configured</dt>
-              <dd className={provider.configured ? "text-accent" : "text-danger"}>
-                {provider.configured ? "yes" : "no"}
+              <dt className="text-tertiary">status</dt>
+              <dd className={provider.keyMissing ? "text-warning" : "text-secondary"}>
+                {provider.keyMissing ? "AI key missing" : "Ready"}
               </dd>
             </div>
           </dl>
           {provider.local && (
             <p className="mt-2 border-t border-border pt-2 text-[0.6875rem] leading-relaxed text-tertiary">
-              The local provider composes answers by extracting sentences from your records. It makes no network calls
-              and is explicitly labelled. Configure a production provider with <code className="text-accent-soft">AI_PROVIDER=openai</code>.
+              Basic mode answers directly from your records and cites every source. Nothing is sent to an outside AI
+              service. {provider.keyMissing
+                ? "An AI provider was selected but its key is missing, so Basic mode is answering instead of failing."
+                : "Add an OpenAI or OpenRouter key in the deployment settings for full AI answers."}
             </p>
           )}
         </div>

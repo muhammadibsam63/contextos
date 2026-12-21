@@ -4,7 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://127.0.0.1:3000";
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://contextos-six.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),

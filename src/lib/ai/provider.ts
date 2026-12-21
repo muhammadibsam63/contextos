@@ -1,6 +1,6 @@
 import "server-only";
 import { AppError } from "@/lib/api/errors";
-import { aiProviderName } from "@/lib/ai/embeddings";
+import { aiProviderName, requestedAiProvider, type AiProviderName } from "@/lib/ai/embeddings";
 import { logger } from "@/lib/logger";
 
 export interface PromptContext {
@@ -22,7 +22,7 @@ export interface CompletionRequest {
 
 export interface CompletionResult {
   text: string;
-  provider: "mock" | "openai";
+  provider: AiProviderName;
   model: string;
   promptTokens: number;
   completionTokens: number;
@@ -151,8 +151,8 @@ function localCompletion(req: CompletionRequest): CompletionResult {
   const qStems = questionStems(rawQuestion);
 
   const base = {
-    provider: "mock" as const,
-    model: "contextos-extractive-v1",
+    provider: "basic" as const,
+    model: "contextos-grounded-v1",
     local: true as const,
   };
 
@@ -276,13 +276,24 @@ function localCompletion(req: CompletionRequest): CompletionResult {
   };
 }
 
-async function openAICompletion(req: CompletionRequest): Promise<CompletionResult> {
-  const apiKey = process.env.OPENAI_API_KEY;
+async function cloudCompletion(
+  req: CompletionRequest,
+  provider: "openai" | "openrouter",
+): Promise<CompletionResult> {
+  const apiKey = provider === "openrouter" ? process.env.OPENROUTER_API_KEY : process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    throw new AppError("PROVIDER_ERROR", "OPENAI_API_KEY is required when AI_PROVIDER=openai.", 503);
+    // aiProviderName() already falls back to Basic mode without a key; this
+    // guard only fires on a direct call, and Basic mode still answers.
+    return localCompletion(req);
   }
-  const base = process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1";
-  const model = process.env.OPENAI_CHAT_MODEL ?? "gpt-4o-mini";
+  const base =
+    provider === "openrouter"
+      ? process.env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1"
+      : process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1";
+  const model =
+    provider === "openrouter"
+      ? process.env.OPENROUTER_MODEL ?? "openrouter/free"
+      : process.env.OPENAI_CHAT_MODEL ?? "gpt-4o-mini";
   const started = Date.now();
 
   const controller = new AbortController();
@@ -290,7 +301,13 @@ async function openAICompletion(req: CompletionRequest): Promise<CompletionResul
   try {
     const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${apiKey}`,
+        ...(provider === "openrouter"
+          ? { "http-referer": process.env.APP_URL ?? "https://contextos-six.vercel.app", "x-title": "CONTEXTOS" }
+          : {}),
+      },
       body: JSON.stringify({
         model,
         temperature: req.temperature ?? 0.2,
@@ -322,7 +339,7 @@ async function openAICompletion(req: CompletionRequest): Promise<CompletionResul
     }
     return {
       text,
-      provider: "openai",
+      provider,
       model,
       promptTokens: json.usage?.prompt_tokens ?? estimateTokens(req.prompt),
       completionTokens: json.usage?.completion_tokens ?? estimateTokens(text),
@@ -343,17 +360,28 @@ async function openAICompletion(req: CompletionRequest): Promise<CompletionResul
 }
 
 export async function complete(req: CompletionRequest): Promise<CompletionResult> {
-  return aiProviderName() === "openai" ? openAICompletion(req) : localCompletion(req);
+  const name = aiProviderName();
+  return name === "basic" ? localCompletion(req) : cloudCompletion(req, name);
 }
 
 export function providerStatus() {
   const name = aiProviderName();
+  const requested = requestedAiProvider();
+  const keyMissing = requested !== "basic" && name === "basic";
   return {
     name,
-    model: name === "openai" ? process.env.OPENAI_CHAT_MODEL ?? "gpt-4o-mini" : "contextos-extractive-v1",
-    configured: name === "mock" ? true : Boolean(process.env.OPENAI_API_KEY),
+    requested,
+    label: name === "basic" ? "Basic mode" : name === "openrouter" ? "OpenRouter" : "OpenAI",
+    model:
+      name === "openai"
+        ? process.env.OPENAI_CHAT_MODEL ?? "gpt-4o-mini"
+        : name === "openrouter"
+          ? process.env.OPENROUTER_MODEL ?? "openrouter/free"
+          : "contextos-grounded-v1",
+    configured: !keyMissing,
+    keyMissing,
     embeddingModel:
       name === "openai" ? process.env.OPENAI_EMBEDDING_MODEL ?? "text-embedding-3-small" : "contextos-local-hash-v1",
-    local: name === "mock",
+    local: name === "basic",
   };
 }

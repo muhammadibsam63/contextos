@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { deflateRawSync } from "node:zlib";
 import { documentToContext, listDocuments, uploadDocument } from "@/lib/services/document";
 import { makeUser, sessionActor } from "./helpers";
 
@@ -27,12 +28,53 @@ describe("document pipeline", () => {
     ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
-  it("reports binary extraction as failed instead of storing silence", async () => {
+  it("extracts text from a real PDF content stream", async () => {
     const user = await makeUser("docs3@example.com");
     const actor = sessionActor(String(user._id));
-    const result = await uploadDocument(actor, fileOf("report.pdf", "application/pdf", "%PDF-1.4"));
+    const pdf = [
+      "%PDF-1.4",
+      "1 0 obj << /Length 90 >> stream",
+      "BT /F1 12 Tf (Rollback the database before the release) Tj ET",
+      "endstream endobj",
+      "%%EOF",
+    ].join("\n");
+    const result = await uploadDocument(actor, fileOf("report.pdf", "application/pdf", pdf));
+    expect(result.status).toBe("processed");
+    expect(result.characters).toBeGreaterThan(20);
+  });
+
+  it("extracts text from a DOCX document.xml entry", async () => {
+    const user = await makeUser("docs3b@example.com");
+    const actor = sessionActor(String(user._id));
+    const xml =
+      '<?xml version="1.0"?><w:document xmlns:w="urn:x"><w:body>' +
+      "<w:p><w:r><w:t>Migration decision: cut over reads first.</w:t></w:r></w:p>" +
+      "</w:body></w:document>";
+    const compressed = deflateRawSync(Buffer.from(xml));
+    const name = Buffer.from("word/document.xml");
+    const header = Buffer.alloc(30);
+    header.writeUInt32LE(0x04034b50, 0);
+    header.writeUInt16LE(8, 8); // deflate
+    header.writeUInt32LE(compressed.length, 18);
+    header.writeUInt32LE(xml.length, 22);
+    header.writeUInt16LE(name.length, 26);
+    const docx = Buffer.concat([header, name, compressed]);
+    const result = await uploadDocument(
+      actor,
+      new File([docx], "plan.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+    );
+    expect(result.status).toBe("processed");
+    expect(result.characters).toBeGreaterThan(20);
+  });
+
+  it("reports a textless PDF as failed instead of storing silence", async () => {
+    const user = await makeUser("docs3c@example.com");
+    const actor = sessionActor(String(user._id));
+    const result = await uploadDocument(actor, fileOf("scan.pdf", "application/pdf", "%PDF-1.4"));
     expect(result.status).toBe("failed");
-    expect(result.error).toContain("not enabled");
+    expect(result.error).toContain("No readable text");
   });
 
   it("converts a processed document into a context record", async () => {

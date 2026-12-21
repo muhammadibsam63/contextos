@@ -6,7 +6,7 @@ deny-by-default authorization.
 
 ## Status
 
-`npm run lint`, `npx tsc --noEmit`, `npm test` (42 tests) and `npm run build` all pass. The app is
+`npm run lint`, `npx tsc --noEmit`, `npm test` (48 tests) and `npm run build` all pass. The app is
 running locally on `http://127.0.0.1:3000` against a real MongoDB instance. See
 `PROJECT_STATUS.md` and `KNOWN_LIMITATIONS.md`.
 
@@ -16,7 +16,7 @@ running locally on `http://127.0.0.1:3000` against a real MongoDB instance. See
 - Tailwind CSS v4 with `@theme` design tokens (black + lime)
 - MongoDB via Mongoose 8, real mongod in development (mongodb-memory-server for tests)
 - zod, framer-motion, three.js, @xyflow/react, geist, lucide-react
-- Vitest (42 tests), ESLint flat config
+- Vitest (48 tests), ESLint flat config
 
 ## Quick start
 

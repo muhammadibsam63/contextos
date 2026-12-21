@@ -5,14 +5,14 @@ import { AppError } from "@/lib/api/errors";
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 
-export const ALLOWED_MIME: Record<string, "text" | "unsupported-extraction"> = {
+export const ALLOWED_MIME: Record<string, "text" | "binary"> = {
   "text/plain": "text",
   "text/markdown": "text",
   "text/x-markdown": "text",
   "application/json": "text",
   "text/csv": "text",
-  "application/pdf": "unsupported-extraction",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "unsupported-extraction",
+  "application/pdf": "binary",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "binary",
 };
 
 function uploadDir(): string {
